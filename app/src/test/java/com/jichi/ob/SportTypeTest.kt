@@ -41,7 +41,7 @@ class SportTypeTest {
 
     @Test
     fun `mountaineering 映射为登山`() {
-        assertEquals(Pair(16, 0), GpxToFitConverter.sportTypeToFitPair("mountaineering"))
+        assertEquals(Pair(17, 3), GpxToFitConverter.sportTypeToFitPair("mountaineering"))
     }
 
     @Test
@@ -56,13 +56,13 @@ class SportTypeTest {
 
     @Test
     fun `skiing 与 rowing 落到 training`() {
-        assertEquals(Pair(10, 0), GpxToFitConverter.sportTypeToFitPair("skiing"))
-        assertEquals(Pair(10, 0), GpxToFitConverter.sportTypeToFitPair("rowing"))
+        assertEquals(Pair(2, 0), GpxToFitConverter.sportTypeToFitPair("skiing"))
+        assertEquals(Pair(2, 0), GpxToFitConverter.sportTypeToFitPair("rowing"))
     }
 
     @Test
     fun `training 类与大小写不敏感`() {
-        assertEquals(Pair(10, 0), GpxToFitConverter.sportTypeToFitPair("training"))
+        assertEquals(Pair(2, 0), GpxToFitConverter.sportTypeToFitPair("training"))
         assertEquals(Pair(2, 7), GpxToFitConverter.sportTypeToFitPair("Cycling"))
     }
 

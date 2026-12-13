@@ -46,6 +46,8 @@ enum class DataSource(val displayName: String, val shortName: String) {
     JOYRUN("悦跑圈", "jr"),
     // v9.1.2: CyCity（手机号密码纯API登录，仅下载数据源，对齐开发版 v8.9.1）
     CYCITY("CyCity", "cyc"),
+    // v9.7.5: 智骑 ThinkRider（手机号密码纯API登录，仅下载数据源 origin.fit，对齐开发版 v9.7.5）
+    THINKRIDER("智骑", "tr"),
     // v8.4.4: 实验室平台枚举（仅 LoginWebActivity 登录映射兼容开发版，正式版不提供同步入口）
     STRAVA("Strava", "st"),
     POLAR("Polar", "po"),
@@ -56,7 +58,7 @@ enum class DataSource(val displayName: String, val shortName: String) {
     companion object {
         /** 可作为"来源(下载)"的平台 */
         fun sourcePlatforms(): List<DataSource> =
-            listOf(IGPSPORT, IGPSPORT_INT, XINGZHE, MAGENE, BLACKBIRD, BRYTON, GARMIN_COM, GARMIN_CN, COROS_CN, COROS_INT, WAHOO, MYWHOOSH, ZWIFT, KEEP, CODOON, ZEPP, KOMOT, SUUNTO, TWO_BULU, JOYRUN, CYCITY)
+            listOf(IGPSPORT, IGPSPORT_INT, XINGZHE, MAGENE, BLACKBIRD, BRYTON, GARMIN_COM, GARMIN_CN, COROS_CN, COROS_INT, WAHOO, MYWHOOSH, ZWIFT, KEEP, CODOON, ZEPP, KOMOT, SUUNTO, TWO_BULU, JOYRUN, CYCITY, THINKRIDER)
         fun fromShortName(s: String): DataSource? = entries.find { it.shortName == s }
     }
 }
@@ -88,7 +90,8 @@ enum class DownloadSupport(val available: Boolean, val note: String) {
     KOMOT(true, ""),
     SUUNTO(true, ""),
     TWO_BULU(true, "浏览即捕获下载KML"),
-    JOYRUN(true, "");
+    JOYRUN(true, ""),
+    THINKRIDER(true, "官方Web API(MyRoutes origin.fit)");
 
     companion object {
         fun fromDataSource(ds: DataSource): DownloadSupport = when (ds) {
@@ -172,6 +175,7 @@ enum class UploadSupport(val available: Boolean, val note: String) {
             DataSource.TWO_BULU -> TWO_BULU
             DataSource.JOYRUN -> JOYRUN
             DataSource.CYCITY -> JOYRUN
+            DataSource.THINKRIDER -> JOYRUN
             DataSource.STRAVA -> STRAVA
             DataSource.POLAR -> POLAR
             DataSource.FITBIT -> FITBIT

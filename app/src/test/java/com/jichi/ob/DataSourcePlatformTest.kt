@@ -17,11 +17,12 @@ import org.junit.Test
 class DataSourcePlatformTest {
 
     @Test
-    fun `来源清单包含全部21个来源含iGPSPORT国际且顺序在igp之后`() {
+    fun `来源清单包含全部22个来源含iGPSPORT国际且顺序在igp之后`() {
         val list = DataSource.sourcePlatforms()
-        assertEquals(21, list.size)
+        assertEquals(22, list.size)
         assertTrue(list.contains(DataSource.IGPSPORT_INT))
         assertTrue(list.contains(DataSource.CYCITY))
+        assertTrue(list.contains(DataSource.THINKRIDER))
         // IGPSPORT_INT 紧跟在 IGPSPORT 之后
         assertEquals(DataSource.IGPSPORT, list[0])
         assertEquals(DataSource.IGPSPORT_INT, list[1])

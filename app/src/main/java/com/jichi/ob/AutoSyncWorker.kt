@@ -73,6 +73,7 @@ class AutoSyncWorker(
     private val zeppApi = ZeppApi()
     private val komootApi = KomootApi()
     private val suuntoApi = SuuntoApi()
+    private val thinkriderApi = ThinkRiderApi()
     private val uploadEngine = UploadEngine(applicationContext)
 
     override suspend fun doWork(): Result {
@@ -332,6 +333,7 @@ class AutoSyncWorker(
                             if (email.isNullOrEmpty()) emptyList() else komootApi.getActivities(email, sourceCred, 0, 8)
                         }
                         DataSource.SUUNTO -> suuntoApi.getActivities(sourceCred, prefs.getSuuntoSubscriptionKey() ?: "", 0, 8)
+                        DataSource.THINKRIDER -> thinkriderApi.getActivities(sourceCred, 0, 8)
                         else -> emptyList()
                     }
                 } catch (e: Exception) {
@@ -515,6 +517,7 @@ class AutoSyncWorker(
                 if (email.isNullOrEmpty()) null else komootApi.downloadGpx(email, cred, record.extra ?: record.id)
             }
             DataSource.SUUNTO -> suuntoApi.download(cred, prefs.getSuuntoSubscriptionKey() ?: "", record.extra ?: record.id, gpx = false)
+            DataSource.THINKRIDER -> thinkriderApi.downloadFit(cred, record.id)
             else -> null
         }
     }

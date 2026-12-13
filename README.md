@@ -7,7 +7,7 @@
 [![Android](https://img.shields.io/badge/Platform-Android-green)](https://developer.android.com)
 [![Kotlin](https://img.shields.io/badge/Language-Kotlin-blue)](https://kotlinlang.org)
 [![License](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
-[![Version](https://img.shields.io/badge/Version-v9.7.0-brightgreen)]()
+[![Version](https://img.shields.io/badge/Version-v9.7.5-brightgreen)]()
 
 一款 Android 运动数据迁移工具：**一次勾选多个数据源平台，统一批量上传到 Outbase**，解决骑行/跑步数据散落在多个平台、难以集中管理的痛点。
 
@@ -201,6 +201,11 @@ cd sync-igpsport-magene-onelap-xingzhe-data-to-outbase
 
 ## 📋 更新日志
 
+### v9.7.5（2026-12-09）
+- **新增智骑 ThinkRider 数据源**（对齐开发版 v9.7.5）：支持手机号 + 密码纯 API 登录，拉取「我的路线」并下载 origin.fit 原件，统一上传 Outbase；正式版仅作数据来源（下载），不含课表推送等双向功能
+- **修复 FIT 上传被拒 / 运动类型误判**（对齐开发版 v9.7.4）：file_id 规范布局（type 改 uint32、厂商/产品 uint16），严格平台不再拒收或误读；运动类型映射修正——登山映射 17（hiking）、训练/健身/滑雪/划船兜底骑行（目标平台拒收 0/10/16）
+- **Keep 拉取优化**（对齐开发版 v9.7.1）：新增训练（training）桶；四类运动独立翻页拉全（修复老记录拉不到、一类翻完砍掉另一类）；同日多练全量展开；429/503 退避重试 + 翻页间隔防限流
+
 ### v9.7.0（2026-11-24）
 - **多日轨迹合并重做**（对齐开发版 v9.6.9）：合并口径由「按 GPS 点列重算」改为「直取各段码表 session 原值」——里程/计时/爬升逐段取设备记录值，跨段"跳飞"距离不再计入总里程；按段（多日即按天）自动分圈，FIT 输出中 lap 的距离/计时直填源段原值；时间轴改用原始时间戳，不再压缩暂停间隔
 - **启动登录检测防闪退**（对齐开发版 v9.6.8）：检测协程加异常兜底（异常只记日志不重抛），单平台自动重登请求独立 try/catch——平台失效 / 无网 / 不可达时不再循环闪退
@@ -211,10 +216,6 @@ cd sync-igpsport-magene-onelap-xingzhe-data-to-outbase
 
 ### v9.6.6（2026-11-12）
 - **修复迈金玩鹿运动OTM最新数据获取BUG**：同步拉列表前先调 capability_list 预导入（单轮 20 条窗口、最多追 3 轮、实例级幂等），新骑完的记录不再"看不到"；refreshToken 严格校验 code==200 并回写新令牌（服务端未下发时保留旧值）；只有 401 才刷新重登，403 风控单列不重试
-
-### v9.4.0（2026-10-25）
-- **新增深色模式三态开关**（对齐开发版 v9.2.9）：设置页新增「深色模式」入口，支持 **跟随系统 / 浅色 / 深色** 三种模式，全页面夜间适配（页面背景/卡片/文字/日志/平台徽章等颜色资源化 + values-night 深色配色，App 重启后保持）
-- **UI 视觉精修**（对齐开发版 v9.2.8）：新增强调渐变与日志分层命名色（gradient/log_success/log_skip/log_normal/log_time）、关于页白卡与登录注销按钮圆角对齐、全部布局硬编码颜色转命名色资源（深色可读性基础）
 
 ---
 

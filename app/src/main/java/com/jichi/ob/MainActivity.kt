@@ -46,6 +46,7 @@ import com.jichi.ob.api.GarminOAuthHelper
 import com.jichi.ob.api.GiantApi
 import com.jichi.ob.api.JoyRunApi
 import com.jichi.ob.api.CyCityApi
+import com.jichi.ob.api.ThinkRiderApi
 import com.jichi.ob.api.WahooApi
 import com.jichi.ob.api.WahooOAuth2Service
 import com.jichi.ob.api.IgpsportApi
@@ -119,6 +120,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var joyRunApi: JoyRunApi
     // v9.1.2: CyCity 纯API登录（仅下载源）
     private lateinit var cycityApi: CyCityApi
+    // v9.7.5: 智骑 ThinkRider 纯API登录（仅下载源）
+    private lateinit var thinkriderApi: ThinkRiderApi
     private var lastZeppLoginAttempt = 0L
     private lateinit var corosApi: CorosApi
     private lateinit var wahooApi: WahooApi
@@ -300,6 +303,7 @@ class MainActivity : AppCompatActivity() {
             giantApi = GiantApi()
             joyRunApi = JoyRunApi()
             cycityApi = CyCityApi()
+            thinkriderApi = ThinkRiderApi()
             CodoonApi.gcjConvertEnabled = prefs.isCodoonGcjConvertEnabled()
             ZeppApi.gcjConvertEnabled = prefs.isZeppGcjConvertEnabled()
             corosApi = CorosApi()
@@ -364,6 +368,7 @@ class MainActivity : AppCompatActivity() {
             DataSource.TWO_BULU -> openLogin(LoginWebActivity.TYPE_TWO_BULU, "https://www.2bulu.com/")
             DataSource.JOYRUN -> openJoyRunLogin()
             DataSource.CYCITY -> openCyCityLogin()
+            DataSource.THINKRIDER -> openThinkRiderLogin()
             else -> {}  // v8.4.4: 实验室平台（Strava/Polar/Fitbit/Withings/TrainingPeaks）正式版不提供登录入口
         }
     }
@@ -1275,6 +1280,58 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
+    /** v9.7.5: 智骑 ThinkRider 直接登录——手机号+密码原生表单直调 ThinkRiderApi（纯API，仅下载源，对齐开发版 v9.7.5） */
+    internal fun openThinkRiderLogin() {
+        val layout = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(48, 24, 48, 24)
+        }
+        val accountInput = android.widget.EditText(this).apply {
+            hint = "智骑手机号"
+            inputType = android.text.InputType.TYPE_CLASS_PHONE
+            setText(prefs.getThinkRiderAccount() ?: "")
+        }
+        val passwordInput = android.widget.EditText(this).apply {
+            hint = "智骑密码"
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+            transformationMethod = android.text.method.PasswordTransformationMethod.getInstance()
+        }
+        layout.addView(accountInput)
+        layout.addView(passwordInput)
+
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("登录 智骑 ThinkRider")
+            .setMessage("手机号+密码直接登录，智骑作为数据源（下载路线/记录 origin.fit）；数据统一上传到Outbase")
+            .setView(layout)
+            .setPositiveButton("登录") { _, _ ->
+                val phone = accountInput.text.toString().trim()
+                val password = passwordInput.text.toString()
+                if (phone.isEmpty() || password.isEmpty()) {
+                    appendLog("⚠️ 请输入智骑手机号和密码")
+                    return@setPositiveButton
+                }
+                prefs.saveThinkRiderAccount(phone)
+                appendLog("🔐 智骑登录中...")
+                lifecycleScope.launch(Dispatchers.IO) {
+                    val result = thinkriderApi.login(phone, password)
+                    runOnUiThread {
+                        if (result != null) {
+                            prefs.saveThinkRiderToken(result.token)
+                            prefs.saveUsername(DataSource.THINKRIDER, result.nickname)
+                            appendLog("✅ 智骑登录成功")
+                            fetchUsernameAfterLogin(DataSource.THINKRIDER)
+                        } else {
+                            appendLog("❌ 智骑登录失败：账号或密码错误，请重新输入")
+                        }
+                        loginFragment.updateStatus()
+                        try { settingsFragment?.refreshLoginState() } catch (_: Exception) {}
+                    }
+                }
+            }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
     /** v7.2.0: Wahoo配置对话框（保留，用于用户自配置凭证） */
     private fun openWahooConfigDialog() {
         val savedId = prefs.getWahooClientId() ?: ""
@@ -1417,7 +1474,9 @@ class MainActivity : AppCompatActivity() {
                 DataSource.BRYTON, DataSource.OUTBASE, DataSource.GARMIN_COM, DataSource.GARMIN_CN,
                 DataSource.COROS_CN, DataSource.COROS_INT, DataSource.WAHOO, DataSource.MYWHOOSH, DataSource.ZWIFT, DataSource.KEEP,
                 DataSource.CODOON, DataSource.ZEPP, DataSource.KOMOT, DataSource.SUUNTO,
-                DataSource.GIANT, DataSource.TWO_BULU, DataSource.JOYRUN
+                DataSource.GIANT, DataSource.TWO_BULU, DataSource.JOYRUN,
+                // v9.7.5: 智骑 ThinkRider 纳入启动登录检测（getUsername 内部先 validateToken）
+                DataSource.THINKRIDER
             )
             for (ds in platforms) {
                 // v9.7.0: 门槛由"已登录"改为"已登录或可自动重登"——token 已过期但账号密码 /
@@ -1455,6 +1514,7 @@ class MainActivity : AppCompatActivity() {
                         DataSource.GIANT -> giantApi.getUsername(cred)
                         DataSource.TWO_BULU -> null
                         DataSource.JOYRUN -> null
+                        DataSource.THINKRIDER -> thinkriderApi.getUsername(cred)
                         else -> null
                     }
                 } catch (e: Exception) {
@@ -1702,6 +1762,7 @@ class MainActivity : AppCompatActivity() {
                 DataSource.TWO_BULU -> null
                 DataSource.JOYRUN -> null
                 DataSource.CYCITY -> cycityApi.getUsername(cred)
+                DataSource.THINKRIDER -> thinkriderApi.getUsername(cred)
                 else -> null
             }
             if (name != null) {
@@ -2364,6 +2425,7 @@ class MainActivity : AppCompatActivity() {
             }
             DataSource.JOYRUN -> joyRunApi.getActivities(cred, skip, limit)
             DataSource.CYCITY -> cycityApi.getActivities(cred, skip, limit)
+            DataSource.THINKRIDER -> thinkriderApi.getActivities(cred, skip, limit)
             else -> emptyList()
         }
     }
@@ -2514,6 +2576,10 @@ class MainActivity : AppCompatActivity() {
             DataSource.CYCITY -> {
                 // v9.1.2: CyCity 下载 FIT（extra=rideId，对齐开发版 v8.9.1）
                 cycityApi.downloadFit(cred, record.extra ?: record.id)
+            }
+            DataSource.THINKRIDER -> {
+                // v9.7.5: 智骑下载 origin.fit（id=路线 Id，对齐开发版 v9.7.5）
+                thinkriderApi.downloadFit(cred, record.id)
             }
             else -> null
         }

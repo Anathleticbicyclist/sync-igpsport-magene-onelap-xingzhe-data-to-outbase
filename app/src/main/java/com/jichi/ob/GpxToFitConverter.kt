@@ -173,8 +173,8 @@ object GpxToFitConverter {
                 // 跑步
                 name.contains("indoorrunning") || name.contains("treadmill") -> Pair(1, 14) // indoor_running
                 name.contains("running") || name.contains("run") -> Pair(1, 2)              // street
-                // 登山（mountaineering 不能落到 hiking，先匹配）
-                name.contains("mountaineering") || name.contains("mountaineer") -> Pair(16, 0)
+                // 登山（mountaineering 先匹配；v9.7.5 起映射 17=hiking——Outbase 拒收 16）
+                name.contains("mountaineering") || name.contains("mountaineer") -> Pair(17, 3)
                 name.contains("hiking") || name.contains("hike") || name.contains("trail") -> Pair(17, 3)
                 // 步行
                 name.contains("indoorwalking") -> Pair(11, 16)                              // indoor_walking
@@ -184,7 +184,7 @@ object GpxToFitConverter {
                 name.contains("swimming") || name.contains("swim") -> Pair(5, 30)           // open_water
                 // 铁三 / 健身
                 name.contains("triathlon") || name.contains("multisport") -> Pair(18, 0)
-                name.contains("fitness") || name.contains("workout") || name.contains("training") -> Pair(10, 0)
+                name.contains("fitness") || name.contains("workout") || name.contains("training") -> Pair(2, 0)   // r48: 训练类兜底骑行（Outbase 拒收 10）
                 else -> Pair(-1, 0)
             }
         } catch (_: Exception) { Pair(-1, 0) }
@@ -215,12 +215,12 @@ object GpxToFitConverter {
             "running" -> Pair(1, 2)  // street running
             "hiking" -> Pair(17, 3)  // trail hiking
             "walking" -> Pair(1, 2)  // iGP对walking支持差，映射到running
-            "mountaineering" -> Pair(16, 0)
+            "mountaineering" -> Pair(17, 3)  // v9.7.5: Outbase 拒收 16，映射 hiking(trail)
             "swimming" -> Pair(5, 30)  // open_water swimming
             "triathlon" -> Pair(18, 0)
-            "skiing" -> Pair(10, 0)  // training（FIT无专门滑雪枚举）
-            "rowing" -> Pair(10, 0)  // training（FIT无专门划船枚举）
-            "training" -> Pair(10, 0)  // strength/yoga/elliptical等
+            "skiing" -> Pair(2, 0)  // v9.7.5: Outbase 拒收 10，兜底骑行
+            "rowing" -> Pair(2, 0)  // v9.7.5: 同上
+            "training" -> Pair(2, 0)  // strength/yoga/elliptical等，v9.7.5 兜底骑行（Outbase 拒收 10）
             else -> null
         }
     }
@@ -316,9 +316,11 @@ object GpxToFitConverter {
         val fitLast = pts.last().ts.takeIf { it > 0 } ?: (startUnix + Math.max(1L, (pts.size - 1).toLong()))
 
         // --- file_id (local 0) ---
-        out.write(DefBuilder(0, 0).f(0, 1, 0x00).f(1, 2, 0x84).f(2, 2, 0x84).f(4, 4, 0x86).build())
+        // v9.7.5 (对齐开发版 r62/9.7.4): file_id type 用 uint32(0x86)，manuf/product uint16(0x84)——
+        // C86b 三平台实测全绿布局（黑鸟按规范硬校验 manuf 为 u16）。原先 type 写成 u8 会被严格平台拒收/误读。
+        out.write(DefBuilder(0, 0).f(0, 4, 0x86).f(1, 2, 0x84).f(2, 2, 0x84).f(4, 4, 0x86).build())
         out.write(ByteArrayOutputStream().also { o ->
-            u8(o, 0x00); u8(o, 4); u16(o, 255); u16(o, 1); u32(o, fit0 - FIT_EPOCH_OFFSET)
+            u8(o, 0x00); u32(o, 4); u16(o, 255); u16(o, 1); u32(o, fit0 - FIT_EPOCH_OFFSET)
         }.toByteArray())
 
         // --- event timer start (local 1) ---

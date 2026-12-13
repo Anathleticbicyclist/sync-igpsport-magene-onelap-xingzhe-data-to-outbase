@@ -203,6 +203,7 @@ class PrefsManager(context: Context) {
         DataSource.TWO_BULU -> getTwoBuluCookie()
         DataSource.JOYRUN -> getJoyrunToken()
         DataSource.CYCITY -> getCyCityToken()
+        DataSource.THINKRIDER -> getThinkRiderToken()
         else -> null
     }
     /** v7.5.9: 保存平台凭证（启动登录检测刷新后更新用） */
@@ -231,6 +232,7 @@ class PrefsManager(context: Context) {
             DataSource.TWO_BULU -> saveTwoBuluCookie(cred)
             DataSource.JOYRUN -> saveJoyrunToken(cred)
             DataSource.CYCITY -> saveCyCityToken(cred)
+            DataSource.THINKRIDER -> saveThinkRiderToken(cred)
             else -> {}
         }
     }
@@ -261,6 +263,7 @@ class PrefsManager(context: Context) {
             DataSource.TWO_BULU -> e.remove("twobulu_cookie")
             DataSource.JOYRUN -> e.remove("joyrun_token")
             DataSource.CYCITY -> e.remove("cycity_token")
+            DataSource.THINKRIDER -> e.remove("thinkrider_token")
             else -> {}
         }
         e.remove("username_${ds.shortName}")
@@ -333,6 +336,15 @@ class PrefsManager(context: Context) {
     fun isCyCityLoggedIn(): Boolean = !getCyCityToken().isNullOrEmpty()
     fun saveCyCityAccount(account: String) = prefs.edit().putString("cycity_account", account).apply()
     fun getCyCityAccount(): String? = prefs.getString("cycity_account", null)
+
+    // ===== 智骑 ThinkRider: JWT token（v9.7.5 新增，纯API账号密码登录，仅下载源）=====
+    fun saveThinkRiderToken(token: String) {
+        prefs.edit().putString("thinkrider_token", token).apply()
+    }
+    fun getThinkRiderToken(): String? = prefs.getString("thinkrider_token", null)
+    fun isThinkRiderLoggedIn(): Boolean = !getThinkRiderToken().isNullOrEmpty()
+    fun saveThinkRiderAccount(account: String) = prefs.edit().putString("thinkrider_account", account).apply()
+    fun getThinkRiderAccount(): String? = prefs.getString("thinkrider_account", null)
 
     // ===== 咕咚 Codoon: 纯API token（v8.3.8 新增，仅下载源）=====
     fun saveCodoonToken(t: String) { prefs.edit().putString("codoon_token", t).apply() }
@@ -408,6 +420,7 @@ class PrefsManager(context: Context) {
         DataSource.TWO_BULU -> isTwoBuluLoggedIn()
         DataSource.JOYRUN -> isJoyrunLoggedIn()
         DataSource.CYCITY -> isCyCityLoggedIn()
+        DataSource.THINKRIDER -> isThinkRiderLoggedIn()
         else -> false
     }
 

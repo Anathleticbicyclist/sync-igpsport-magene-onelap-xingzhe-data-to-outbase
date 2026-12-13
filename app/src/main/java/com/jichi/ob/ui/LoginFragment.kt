@@ -33,7 +33,9 @@ class LoginFragment : Fragment() {
         DataSource.ZWIFT, DataSource.KEEP, DataSource.CODOON, DataSource.ZEPP,
         DataSource.KOMOT, DataSource.SUUNTO, DataSource.TWO_BULU, DataSource.JOYRUN,
         // v9.1.2: CyCity（手机号密码纯API登录，仅下载数据源）
-        DataSource.CYCITY
+        DataSource.CYCITY,
+        // v9.7.5: 智骑 ThinkRider（手机号密码纯API登录，仅下载数据源）
+        DataSource.THINKRIDER
     )
 
     private lateinit var prefs: PrefsManager
@@ -619,6 +621,8 @@ class LoginFragment : Fragment() {
                     DataSource.KOMOT -> { prefs.saveKomootAccount(""); prefs.saveKomootPassword("") }
                     // v8.6.2: 佳明中国自动重登凭据，注销一并清除
                     DataSource.GARMIN_CN -> prefs.clearGarminCnCredentials()
+                    // v9.7.5: 智骑保存的账号一并清空（防止残留导致误自动重登）
+                    DataSource.THINKRIDER -> { prefs.saveThinkRiderAccount("") }
                     else -> {}
                 }
                 act.appendLog("👋 ${ds.displayName} 已注销")
@@ -657,6 +661,7 @@ class LoginFragment : Fragment() {
         DataSource.TWO_BULU -> R.drawable.bg_dot_keep
         DataSource.JOYRUN -> R.drawable.bg_dot_keep
         DataSource.CYCITY -> R.drawable.bg_dot_giant
+        DataSource.THINKRIDER -> R.drawable.bg_dot_giant
         DataSource.OUTBASE -> R.drawable.bg_dot_outbase
         else -> R.drawable.bg_dot_keep
     }
