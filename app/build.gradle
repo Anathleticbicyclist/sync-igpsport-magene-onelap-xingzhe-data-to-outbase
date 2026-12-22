@@ -18,8 +18,8 @@ android {
         applicationId "com.jichi.ob"
         minSdk 26
         targetSdk 36
-        versionCode 975
-        versionName "9.7.5"
+        versionCode 984
+        versionName "9.8.4"
         // Wahoo 开发者凭证只从 local.properties 读取（该文件不入库）。
         // 仓库内默认值为占位符，避免真实 client_id/secret 泄露导致调用额度被他人消耗。
         // 自行编译时，在 local.properties 里填 wahoo_client_id / wahoo_client_secret 即可覆盖。

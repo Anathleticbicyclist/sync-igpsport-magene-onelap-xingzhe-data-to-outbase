@@ -101,7 +101,11 @@ class GarminApi {
         private const val COOLDOWN_MS = 24 * 60 * 60 * 1000L
         private const val PREFS_COOLDOWN = "garmin_cooldown"
         @Volatile private var appContext: Context? = null
-        fun setAppContext(ctx: Context) { appContext = ctx.applicationContext }
+        fun setAppContext(ctx: Context) {
+            appContext = ctx.applicationContext
+            // v9.8.3: 一次性迁移旧版（按通道）冷却缓存到账号维度 v2 key（对齐开发版 9.8.3）
+            try { GarminMobilePreheat.migrateLegacyCooldown(ctx.applicationContext) } catch (_: Throwable) {}
+        }
 
         // 佳明 SSO 登录通道（clientId × serviceUrl）——实测多通道可绕开单通道429限流
         // 国际版：GCM_IOS_DARK(默认) / GCM_ANDROID_DARK / GCM_ANDROID_LIGHT / GarminConnect 均可登录
@@ -117,25 +121,26 @@ class GarminApi {
             SsoChannel("GCM_IOS_DARK", "https://mobile.integration.garmin.cn/gcm/ios")
         )
 
-        // 冷却key：clientId为空→区域维度；email为空→clientId维度；都有→clientId×email维度
-        private fun cooldownKey(ds: DataSource, email: String?, clientId: String?) =
-            if (!email.isNullOrBlank() && !clientId.isNullOrBlank()) {
-                val tag = if (ds == DataSource.GARMIN_CN) "cn" else "com"
-                "garmin_${tag}_cooldown_${clientId.hashCode()}_${email.hashCode()}"
-            } else if (!clientId.isNullOrBlank()) {
-                val tag = if (ds == DataSource.GARMIN_CN) "cn" else "com"
-                "garmin_${tag}_cooldown_${clientId.hashCode()}"
-            } else {
-                if (ds == DataSource.GARMIN_CN) "garmin_cn_cooldown_until" else "garmin_com_cooldown_until"
-            }
+        // v9.8.3: 冷却按【账号维度】收口（对齐开发版 9.8.3）——
+        //   新 key：garmin_<cn|com>_v2_cooldown_<emailHash>（账号级）+ garmin_<cn|com>_v2_cooldown_all（区域级）
+        //   读侧取账号 key 与区域 all key 的 max；旧版按通道的 key 由 GarminMobilePreheat.migrateLegacyCooldown 一次性迁移
+        private fun regionTag(ds: DataSource) = if (ds == DataSource.GARMIN_CN) "cn" else "com"
+        private fun cooldownAccountKey(ds: DataSource, email: String) =
+            "garmin_${regionTag(ds)}_v2_cooldown_${email.hashCode()}"
+        private fun cooldownAllKey(ds: DataSource) =
+            "garmin_${regionTag(ds)}_v2_cooldown_all"
         private fun readCooldown(ds: DataSource, email: String?, clientId: String?): Long {
             val ctx = appContext ?: return 0
-            return ctx.getSharedPreferences(PREFS_COOLDOWN, Context.MODE_PRIVATE).getLong(cooldownKey(ds, email, clientId), 0)
+            val sp = ctx.getSharedPreferences(PREFS_COOLDOWN, Context.MODE_PRIVATE)
+            val all = sp.getLong(cooldownAllKey(ds), 0)
+            if (email.isNullOrBlank()) return all
+            return maxOf(all, sp.getLong(cooldownAccountKey(ds, email), 0))
         }
         private fun writeCooldown(ds: DataSource, email: String?, clientId: String?) {
             val ctx = appContext ?: return
+            val key = if (email.isNullOrBlank()) cooldownAllKey(ds) else cooldownAccountKey(ds, email)
             ctx.getSharedPreferences(PREFS_COOLDOWN, Context.MODE_PRIVATE)
-                .edit().putLong(cooldownKey(ds, email, clientId), System.currentTimeMillis() + COOLDOWN_MS).apply()
+                .edit().putLong(key, System.currentTimeMillis() + COOLDOWN_MS).apply()
         }
         /** 供外部写冷却（MainActivity中国区429路径用），按clientId×email记录。
          *  v8.2.1: 保留风控冷却（防封号），用户在"清除登录"时手动清缓存解除误拦截 */
@@ -149,11 +154,15 @@ class GarminApi {
                 val ctx = appContext ?: return
                 val prefs = ctx.getSharedPreferences(PREFS_COOLDOWN, Context.MODE_PRIVATE)
                 val ed = prefs.edit()
-                ed.remove(cooldownKey(ds, null, null))            // 区域维度
-                ed.remove(cooldownKey(ds, email, null))           // email维度
-                ed.remove(cooldownKey(ds, email, "oauth1"))       // OAuth1通道
-                SSO_CHANNELS_COM.forEach { ed.remove(cooldownKey(ds, email, it.clientId)) }
-                SSO_CHANNELS_CN.forEach { ed.remove(cooldownKey(ds, email, it.clientId)) }
+                // v9.8.3: 账号 v2 key + 区域 all key
+                ed.remove(cooldownAccountKey(ds, email))
+                ed.remove(cooldownAllKey(ds))
+                // 兼容清理旧版（按通道）残留 key
+                val tag = regionTag(ds)
+                ed.remove("garmin_cn_cooldown_until")
+                ed.remove("garmin_com_cooldown_until")
+                SSO_CHANNELS_COM.forEach { ed.remove("garmin_${tag}_cooldown_${it.clientId.hashCode()}_${email.hashCode()}") }
+                SSO_CHANNELS_CN.forEach { ed.remove("garmin_${tag}_cooldown_${it.clientId.hashCode()}_${email.hashCode()}") }
                 ed.apply()
                 addDebugLog("clearCooldownFor: 已清除账号[$email]冷却缓存")
             } catch (_: Exception) {}
@@ -297,15 +306,19 @@ class GarminApi {
                     .addHeader("Origin", ssoOrigin)
                     .post(loginJson.toString().toRequestBody("application/json".toMediaType()))
                     .build()
-                val loginResp = client.newCall(loginReq).execute()
+                // v9.8.3: 国际区 mobile SSO 预热会话（Set-Cookie 会话带入 Cookie 头、补 Referer/Accept-Language、
+                // 停顿 2-5s）；中国区（ssoOrigin 含 .cn）与预热失败均保持原请求（对齐开发版 9.8.3 GarminMobilePreheat）
+                val finalReq = GarminMobilePreheat.attachPreheat(loginReq, client, ch.clientId, ch.serviceUrl, ssoOrigin)
+                val loginResp = client.newCall(finalReq).execute()
                 val loginBody = loginResp.body?.string() ?: ""
                 lastCode = loginResp.code
                 addDebugLog("loginMobile[${ch.clientId}]: HTTP ${loginResp.code}, body=${loginBody.take(150)}")
-                if (loginResp.code == 429) {
+                // v9.8.3: 风控判定补 427 与 JSON error.status-code=429（对齐开发版 9.8.3 isRateLimited）
+                if (GarminMobilePreheat.isRateLimited(loginResp.code, loginBody)) {
                     // v8.3.4: 429是账号级信号（佳明对错误凭证/两步验证/真风控统一回429防枚举）——
                     // 第一通道即停，不再尝试后续通道，避免污染全部通道触发24H风控
                     writeCooldown(ds, email, ch.clientId)
-                    addDebugLog("loginMobile[${ch.clientId}]: 429风控——账号级信号（密码错/两步验证/真风控），立即停止后续通道")
+                    addDebugLog("loginMobile[${ch.clientId}]: 限流风控（427/429/JSON429）——账号级信号，立即停止后续通道")
                     lastGarminAuthError = "风控限流"
                     return@withContext null
                 }
@@ -377,13 +390,20 @@ class GarminApi {
         val connect = if (isCN) OAUTH1_BASE_CN else OAUTH1_BASE_COM
         val service = if (isCN) OAUTH1_SERVICE_CN else OAUTH1_SERVICE_COM
         val locale = if (isCN) "zh-CN" else "en-US"
+        // v9.8.3: OAuth1 入口冷却闸门——账号/区域 v2 冷却命中直接返回 null，不发任何请求（对齐开发版 9.8.3）
+        val gateCtx = appContext
+        if (gateCtx != null && GarminMobilePreheat.isOAuth1Blocked(gateCtx, email, isCN)) {
+            addDebugLog("loginOAuth1: 账号[$email]处于风控冷却期，直接跳过（不发请求）")
+            lastGarminAuthError = "风控限流"
+            return@withContext null
+        }
         // v8.3.4: OAuth1 页面 clientId 双通道——GarminConnect 被限流/风控时换 garminglobal6（garth 开源协议官方组合），
         // 两个通道共用同一套 _csrf→ticket→OAuth1/DI 流程；仅页面级失败（无csrf/429）才换通道，密码错误等直接返回。
         val oauth1ClientIds = if (isCN) arrayOf("GarminConnect") else arrayOf("GarminConnect", "garminglobal6")
         clientIdLoop@ for (oauth1ClientId in oauth1ClientIds) {
         try {
-            // v8.1.9: OAuth1 表单直连不再受本地冷却缓存拦截（分身穿机可正常登录=服务端无硬限；
-            // 覆盖安装保留的旧 mobile SSO 冷却缓存会导致误拦截"24小时后登录"，此处直接放行）
+            // v8.1.9: OAuth1 表单直连；v9.8.3 起入口受账号维度冷却闸门约束（见上方 isOAuth1Blocked），
+            // 冷却命中不发请求，未命中则整套 _csrf→ticket→OAuth1/DI 流程照常执行
             addDebugLog("loginOAuth1: 开始老表单直连 (账号=$email, clientId=$oauth1ClientId)")
             val jar = mutableMapOf<String, String>()  // name -> value（简化 cookie 容器）
 
@@ -436,18 +456,19 @@ class GarminApi {
             }
             if (ticket == null) {
                 // 失败提示：账号密码错误 or 验证码
+                val limited = GarminMobilePreheat.isRateLimited(postResp.code, postBody)
                 val hint = when {
-                    postResp.code == 429 -> "429 风控，请稍后再试"
+                    limited -> "429 风控，请稍后再试"
                     postBody.contains("Invalid Credentials", true) || postBody.contains("invalid_username", true) -> "账号或密码错误"
                     postBody.contains("captcha", true) || postBody.contains("verify", true) -> "需要验证码，请稍后在 App 内网页登录"
                     else -> "HTTP ${postResp.code}"
                 }
                 addDebugLog("loginOAuth1: 无ticket ($hint), body=${postBody.take(120)}")
-                if (postResp.code == 429) {
-                    // v8.3.4: 429是账号级信号（佳明对错误凭证/两步验证/真风控统一回429防枚举）——
-                    // 第一通道即停，不再换 clientId，避免污染全部通道触发24H风控
+                if (limited) {
+                    // v8.3.4: 限流是账号级信号（佳明对错误凭证/两步验证/真风控统一回429防枚举）——
+                    // v9.8.3: 风控判定补 427 与 JSON error.status-code=429；第一通道即停，不换 clientId
                     writeCooldown(ds, email, "oauth1")
-                    addDebugLog("loginOAuth1[$oauth1ClientId]: 429风控——账号级信号（密码错/两步验证/真风控），立即停止后续通道")
+                    addDebugLog("loginOAuth1[$oauth1ClientId]: 限流风控（427/429/JSON429）——账号级信号，立即停止后续通道")
                     lastGarminAuthError = "风控限流"
                     return@withContext null
                 }

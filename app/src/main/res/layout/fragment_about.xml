@@ -62,7 +62,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="3dp"
-                        android:text="正式版 v9.7.5"
+                        android:text="正式版 v9.8.4"
                         android:textColor="@color/primary"
                         android:textSize="11sp" />
                 </LinearLayout>
@@ -147,9 +147,9 @@
             app:cardElevation="1dp">
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="12dp">
                 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="📋 更新日志" android:textSize="14sp" android:textStyle="bold" android:textColor="@color/text_primary" />
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="v9.7.5 · 新增智骑 ThinkRider 数据源；修复 FIT 上传被拒（file_id 规范布局 + 登山/训练运动类型映射）；Keep 拉取优化（训练桶 / 四类独立翻页拉全 / 429 退避防限流）" android:textSize="12sp" android:textStyle="bold" android:textColor="@color/primary_dark" />
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="v9.7.0 · 多日合并改取各段码表原值并按天分圈；登录检测防闪退与自动重登冷却；坐标转换容错；骑行台室内数据兼容" android:textSize="12sp" android:textStyle="bold" android:textColor="@color/primary_dark" />
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="v9.6.6 · 修复迈金玩鹿运动OTM最新数据获取BUG" android:textSize="12sp" android:textStyle="bold" android:textColor="@color/primary_dark" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="v9.8.4 · 修复咕咚轨迹下载为空；室内记录生成室内 FIT（统计+心率）" android:textSize="12sp" android:textStyle="bold" android:textColor="@color/primary_dark" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="v9.8.3 · 修复佳明国际登录失败（SSO 预热会话、冷却按账号收口、风控判定增强）" android:textSize="12sp" android:textStyle="bold" android:textColor="@color/primary_dark" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="v9.7.5 · 新增智骑 ThinkRider 数据源；修复 FIT 上传被拒；Keep 拉取优化" android:textSize="12sp" android:textStyle="bold" android:textColor="@color/primary_dark" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
