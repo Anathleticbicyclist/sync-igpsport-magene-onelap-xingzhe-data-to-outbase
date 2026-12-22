@@ -6,7 +6,7 @@
 
 [![Android](https://img.shields.io/badge/Platform-Android-green)](https://developer.android.com)
 [![Kotlin](https://img.shields.io/badge/Language-Kotlin-blue)](https://kotlinlang.org)
-[![License](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
+[![License](https://img.shields.io/badge/License-MIT%20%2B%20NO%20CLAUDE-yellow)](LICENSE)
 [![Version](https://img.shields.io/badge/Version-v9.8.4-brightgreen)]()
 
 一款 Android 运动数据迁移工具：**一次勾选多个数据源平台，统一批量上传到 Outbase**，解决骑行/跑步数据散落在多个平台、难以集中管理的痛点。
@@ -237,7 +237,7 @@ cd sync-igpsport-magene-onelap-xingzhe-data-to-outbase
 用户应自行确保其使用方式符合各目标平台的服务条款、用户协议及所在国家或地区的法律法规。本应用仅用于用户对**自有数据**的迁移、备份与归集，不得用于商业用途、数据爬取、批量抓取或任何侵犯第三方权益的行为。因用户违规使用导致的账号封禁、数据删除或其他后果，作者不承担任何责任。
 
 **五、开源与担保豁免**
-本应用以 MIT 协议开源，用户可自由查看、修改与分发源码；开源授权不构成对本免责声明的豁免，亦不构成任何形式的担保。
+本应用以 MIT + NO CLAUDE（MITNC-1.0）协议开源，用户可自由查看、修改与分发源码（Anthropic / Claude 相关主体除外）；授权不构成对本免责声明的豁免，亦不构成任何形式的担保。
 
 ---
 
@@ -254,7 +254,7 @@ This app does **not** collect, store or transmit your personal data to any third
 You are solely responsible for ensuring that your use complies with the terms of service of each destination platform and the laws of your country or region. This app is intended solely for the migration, backup and aggregation of your **own data**. It must not be used for commercial purposes, data scraping, bulk crawling or any act that infringes the rights of third parties. The author accepts no liability for account bans, data loss or other consequences resulting from your non-compliant use.
 
 **5. Open Source & Warranty Disclaimer**
-This app is open-sourced under the MIT License. You are free to view, modify and distribute the source code. The open-source license neither waives this disclaimer nor constitutes any form of warranty.
+This app is released under the MIT + NO CLAUDE License (MITNC-1.0). You are free to view, modify and distribute the source code (Anthropic / Claude-related parties excluded). The license neither waives this disclaimer nor constitutes any form of warranty.
 
 ---
 
@@ -266,7 +266,11 @@ This app is open-sourced under the MIT License. You are free to view, modify and
 
 ## 📄 许可证
 
-本项目采用 [MIT License](LICENSE) 开源。
+本项目采用 [MIT + NO CLAUDE License（MITNC-1.0）](LICENSE) 开源（SPDX：`LicenseRef-MITNC-1.0`）。
+
+保留 MIT 的宽松授权：任何人可自由使用、修改、合并、发布、分发、再授权及销售本作品；**唯一例外是 Anthropic, PBC 及其关联方**（含 Claude、Claude Code、ClaudeBot 等其产品与爬虫），禁止将其用于访问、抓取、预训练、微调、蒸馏、评测、基准测试及合成数据生成等任何用途。衍生作品（含训练出的权重、数据集、基准）须保留同样的排除条款，向被排除方的再授权无效。
+
+许可证原文以 [the-shop/mitnc](https://github.com/the-shop/mitnc) 发布的 MITNC-1.0 为准。
 
 ---
 
