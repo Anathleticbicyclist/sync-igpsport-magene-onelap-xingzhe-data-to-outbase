@@ -282,6 +282,9 @@ class PrefsManager(context: Context) {
     // v8.6.6: 记住密码——token 过期自动重登
     fun saveMywhooshPassword(p: String) { prefs.edit().putString("mywhoosh_password", p).apply() }
     fun getMywhooshPassword(): String? = prefs.getString("mywhoosh_password", null)
+
+    // v9.8.5: 上传并行度（UploadPipeline.readUploadWidth 读取；正式版无设置页，固定 3 路并行，桥内 429/限流自动降回串行）
+    fun getUploadConcurrency(): Int = 3
     fun isMywhooshLoggedIn(): Boolean = !getMywhooshToken().isNullOrEmpty()
 
     fun saveZwiftToken(t: String) { prefs.edit().putString("zwift_token", t).apply() }

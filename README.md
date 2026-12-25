@@ -7,7 +7,7 @@
 [![Android](https://img.shields.io/badge/Platform-Android-green)](https://developer.android.com)
 [![Kotlin](https://img.shields.io/badge/Language-Kotlin-blue)](https://kotlinlang.org)
 [![License](https://img.shields.io/badge/License-MIT%20%2B%20NO%20CLAUDE-yellow)](LICENSE)
-[![Version](https://img.shields.io/badge/Version-v9.8.4-brightgreen)]()
+[![Version](https://img.shields.io/badge/Version-v9.8.5-brightgreen)]()
 
 一款 Android 运动数据迁移工具：**一次勾选多个数据源平台，统一批量上传到 Outbase**，解决骑行/跑步数据散落在多个平台、难以集中管理的痛点。
 
@@ -33,7 +33,8 @@
 - 📂 **文件本地存储** — 同步的 FIT/GPX 文件自动保存至手机 `Download/迈向Ob/` 目录，支持一键打开目录查看
 - 🧭 **迈金 GCJ-02 坐标转换** — 迈金两个下载通道独立开关：七牛云直链（绝大多数为 WGS-84，默认关）与 fit_content 接口（绝大多数为 GCJ-02，默认开），可分别控制是否转换
 - ⏰ **开屏动画** — 1 秒清爽开屏，浅蓝渐变
-- 🔁 **6 平台自动重登** — Keep/MyWhoosh/Zepp/Komoot 记住账号密码、token 过期自动重登；迈金/Wahoo 用 refresh token 静默续期，App 重启后同样生效；注销时自动清除保存的凭据
+- 🔁 **6 平台登录自愈** — 咕咚/Keep/MyWhoosh/Zepp/Komoot/Zwift 记住账号密码，启动与同步前自动探活，token 失效无感自动重登（失败保留账号密码、30 分钟冷却不连环重试）；迈金/Wahoo 用 refresh token 静默续期，App 重启后同样生效；注销时自动清除保存的凭据
+- ⚡ **上传并行提速** — 记录级并行流水线（前向预取：并行下载→转换→上传，3 路并发），佳明/Keep 保持串行节流；检测到 429/限流自动降回串行；日志输出下载/转换/上传 HTTP 分段计时
 - 📊 **Outbase 登录卡升级** — 固定整行卡片：记录条数徽标 + ↑下载/↓跳过/✗失败统计行，点击查看完整同步详情弹窗
 - 🔍 **检查更新** — 关于页一键检测正式版最新版本
 - 🛡️ **上传结果确认** — Outbase 异步处理「待处理」不算成功，不写同步记忆、下次同步自动重试，杜绝假成功
@@ -207,6 +208,11 @@ cd sync-igpsport-magene-onelap-xingzhe-data-to-outbase
 ---
 
 ## 📋 更新日志
+
+### v9.8.5（2026-12-25）
+- **登录自愈**（对齐开发版 v9.8.5）：启动与同步前自动探活六平台（咕咚/Keep/Zepp/Komoot/MyWhoosh/Zwift），token 失效用保存账号密码无感自动重登并写回 token/user_id；失败保留账号密码、30 分钟冷却不连环重试；一键登录检测内自愈成功计「刷新」并从「失效」扣除；失效清理只清 token 系保留账号密码（仅六平台，其余平台仍全量清理；手动注销不变）
+- **上传并行提速**（对齐开发版 v9.8.5）：记录级并行流水线——前向预取并行下载→转换→上传（3 路并发），佳明/Keep 保持串行节流 150ms；429/限流自动降回串行；下载/转换/上传 HTTP 分段计时随日志输出
+- **咕咚自动重登回退保存账号密码**（对齐开发版 v9.8.5）：内存凭据为空时回退保存的账号密码，重登成功写回 token/user_id，失败保留账号密码不连环重试
 
 ### v9.8.4（2026-12-22）
 - **修复咕咚轨迹下载为空**（对齐开发版 v9.8.4）：记录 extra 改组合编码「route_id|room」，修复 route_id 被室内标记覆盖、下载端拿到错误 ID 生成空 GPX 流向平台的问题；旧缓存值（room/空）给出明确错误提示，刷新列表即可恢复

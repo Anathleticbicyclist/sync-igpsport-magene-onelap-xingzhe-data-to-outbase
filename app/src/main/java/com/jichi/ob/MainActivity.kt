@@ -99,6 +99,49 @@ class MainActivity : AppCompatActivity() {
         val SAVE_DIR: File by lazy {
             File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "迈向Ob")
         }
+
+        // ===== v9.8.5: 登录自愈/上传并行桥（AutoHeal / UploadPipeline）宿主适配器 =====
+        // 独立桥类经反射调用以下静态入口；命名 bridge* 以避开编译器 access$* 合成访问器的命名冲突。
+        @JvmStatic fun bridgeGetPrefs(main: MainActivity): com.jichi.ob.util.PrefsManager = main.prefs
+        @JvmStatic fun bridgeGetUploadEngine(main: MainActivity): com.jichi.ob.api.UploadEngine = main.uploadEngine
+        @JvmStatic fun bridgeGetCodoonApi(main: MainActivity): com.jichi.ob.api.CodoonApi = main.codoonApi
+        @JvmStatic fun bridgeGetKeepApi(main: MainActivity): com.jichi.ob.api.KeepApi = main.keepApi
+        @JvmStatic fun bridgeGetKomootApi(main: MainActivity): com.jichi.ob.api.KomootApi = main.komootApi
+        @JvmStatic fun bridgeGetZeppApi(main: MainActivity): com.jichi.ob.api.ZeppApi = main.zeppApi
+        @JvmStatic fun bridgeGetMywhooshApi(main: MainActivity): com.jichi.ob.api.MyWhooshApi = main.mywhooshApi
+        @JvmStatic fun bridgeGetZwiftApi(main: MainActivity): com.jichi.ob.api.ZwiftApi = main.zwiftApi
+        @JvmStatic fun bridgeIsFit(main: MainActivity, bytes: ByteArray): Boolean = main.isFit(bytes)
+        @JvmStatic suspend fun bridgeDownload(main: MainActivity, s1: com.jichi.ob.model.DataSource,
+                                              s2: com.jichi.ob.model.DataSource,
+                                              act: com.jichi.ob.model.ActivityRecord): ByteArray? =
+            main.downloadActivity(s1, s2, act)
+
+        /** 桥回退上传（runTask 流 uploadRecord/consumeDelta 用）：上传+分类口径与 runTask 主循环一致。 */
+        @JvmStatic suspend fun bridgeUploadOneToTarget(
+            main: MainActivity, source: com.jichi.ob.model.DataSource,
+            act: com.jichi.ob.model.ActivityRecord, data: ByteArray?, file: File?, name: String?,
+            target: com.jichi.ob.model.DataSource
+        ): Triple<Int, Int, Int> {
+            if (data == null) return Triple(0, 0, 1)
+            val p = main.prefs
+            val cred = p.getCredential(target) ?: return Triple(0, 0, 1)
+            val result = try {
+                main.uploadEngine.upload(target, cred, data, act, emptyMap())
+            } catch (e: Exception) {
+                com.jichi.ob.api.UploadPipeline.noteUploadMsg(e.message ?: "")
+                return Triple(0, 0, 1)
+            }
+            val k = "${source.shortName}_${act.id}_to_${target.shortName}"
+            return when {
+                result.success -> { p.addSyncedId(k); Triple(1, 0, 0) }
+                result.skipped -> { p.addSyncedId(k); Triple(0, 1, 0) }
+                result.pending -> Triple(0, 1, 0) // 已上传待确认：不写同步记忆，与 runTask 主循环口径一致
+                else -> {
+                    com.jichi.ob.api.UploadPipeline.noteUploadMsg(result.message)
+                    Triple(0, 0, 1)
+                }
+            }
+        }
     }
 
     private lateinit var prefs: PrefsManager
@@ -316,6 +359,8 @@ class MainActivity : AppCompatActivity() {
             zeppApi.restoreCredentials(prefs.getZeppAccount(), prefs.getZeppPassword())
             komootApi.restoreCredentials(prefs.getKomootAccount(), prefs.getKomootPassword())
             uploadEngine = UploadEngine(this)
+            // v9.8.5: 启动后台登录自愈一轮（独立桥类 AutoHeal；探活有效不重登，30分钟冷却，佳明不参与）
+            com.jichi.ob.api.AutoHeal.kick(this)
             if (!SAVE_DIR.exists()) SAVE_DIR.mkdirs()
             migrateLegacyStorageDir()
             initFragments()
@@ -1465,6 +1510,7 @@ class MainActivity : AppCompatActivity() {
     internal fun checkAllLogins(onDone: ((valid: Int, refreshed: Int, invalid: Int) -> Unit)? = null) {
         appendLog("🔍 启动登录检测中...")
         lastInvalidPlatforms.clear()
+        com.jichi.ob.api.AutoHeal.resetCheckHealed()  // v9.8.5: 本轮检测自愈计数清零
         lifecycleScope.launch(Dispatchers.IO + loginCheckGuard) {
             var valid = 0
             var refreshed = 0
@@ -1587,11 +1633,20 @@ class MainActivity : AppCompatActivity() {
                         //         若refresh_token也失效，重登时WebView可复用cookie自动登录，无需重输账号密码
                         runOnUiThread { appendLog("❌ ${ds.displayName} 登录失效，请重新登录（已保留令牌，重登时自动复用/刷新，不会新建令牌）") }
                     } else {
-                        prefs.clearCredential(ds)
+                        // v9.8.5: 失效清理桥——自愈六平台只清 token 系保留账号密码并自动重登一次，其余平台基线全清
+                        com.jichi.ob.api.CredentialKeeper.clearOnInvalid(prefs, ds)
+                        com.jichi.ob.api.AutoHeal.tryHealFromCheck(prefs, ds)
                         runOnUiThread { appendLog("❌ ${ds.displayName} 登录失效，请重新登录") }
                     }
                 }
             }
+            // v9.8.5: 检测自愈计数口径——自愈成功计「刷新」并从「失效」扣除（扣数只用 dropHealed 返回值）
+            val invalidCopy = java.util.ArrayList(lastInvalidPlatforms)
+            val healedRemoved = com.jichi.ob.api.AutoHeal.dropHealed(invalidCopy)
+            lastInvalidPlatforms.clear(); lastInvalidPlatforms.addAll(invalidCopy)
+            val checkHealed = com.jichi.ob.api.AutoHeal.getCheckHealed()
+            if (healedRemoved > 0) invalid = (invalid - healedRemoved).coerceAtLeast(0)
+            if (checkHealed > 0) refreshed += checkHealed
             runOnUiThread {
                 loginFragment.updateStatus()
                 appendLog("📊 登录检测完成: ${valid}有效 / ${refreshed}刷新成功 / ${invalid}失效")
@@ -1990,6 +2045,11 @@ class MainActivity : AppCompatActivity() {
                 flushGarminDebugLogs()
                 if (all.isEmpty()) { appendLog("❌ 未获取到任何活动"); setSyncing(false); return@launch }
                 withContext(Dispatchers.Main) { syncFragment.setProgressIndeterminate(false); syncFragment.setProgressMax(all.size); syncFragment.setProgress(0) }
+                // v9.8.5: 记录级并行上传桥——挂载记录迭代上下文（前向预取并行下载+上传），同步前先自愈登录
+                com.jichi.ob.api.UploadPipeline.init(this@MainActivity)
+                com.jichi.ob.api.AutoHeal.kickSync(this@MainActivity)
+                com.jichi.ob.api.UploadPipeline.attach(this@MainActivity, listOf(target), all.map { it.act })
+                for (w in all) com.jichi.ob.api.UploadPipeline.registerSource(w.act, w.source)
                 var success = 0; var skipped = 0; var failed = 0
                 val statMap = HashMap<String, IntArray>() // shortName -> [ok, skip, fail]
                 for ((idx, wrap) in all.withIndex()) {
@@ -2011,7 +2071,7 @@ class MainActivity : AppCompatActivity() {
                         }
                     }
                     appendLog("⬇️ [${idx+1}/${all.size}] 下载: ${act.title.take(20)} id=${act.id} (${"%.1f".format(act.distance)}km) [${source.displayName}]")
-                    val fileData = try { downloadActivity(source, target, act) } catch (e: Exception) {
+                    val fileData = try { com.jichi.ob.api.UploadPipeline.pipedDownload(this@MainActivity, source, target, act) as ByteArray? } catch (e: Exception) {
                         appendLog("❌ 下载失败: ${e.message}"); failed++
                         withContext(Dispatchers.Main) { syncFragment.setProgress(idx + 1) }; continue
                     }
@@ -2030,7 +2090,7 @@ class MainActivity : AppCompatActivity() {
                     // 上传到 Outbase（固定目标）
                     val t0 = System.currentTimeMillis()
                     appendLog("📤 上传到 ${target.displayName} (${fileData.size}字节)...")
-                    val result = uploadEngine.upload(target, obSid, fileData, act, emptyMap())
+                    val result = com.jichi.ob.api.UploadPipeline.pipedUpload(uploadEngine, target, obSid, fileData, act, emptyMap<String, String>()) as com.jichi.ob.api.UploadEngine.UploadResult
                     val tCost = System.currentTimeMillis() - t0
                     if (result.success) { success++; prefs.addSyncedId(syncKey); statMap.getOrPut(source.shortName){IntArray(3)}[0]++; appendLog("✅ 上传成功(${tCost}ms): ${result.message}") }
                     else if (result.skipped) { skipped++; prefs.addSyncedId(syncKey); statMap.getOrPut(source.shortName){IntArray(3)}[1]++; appendLog("⏭️ 已存在跳过: ${result.message}") }
@@ -2040,7 +2100,7 @@ class MainActivity : AppCompatActivity() {
                     }
                     else { failed++; statMap.getOrPut(source.shortName){IntArray(3)}[2]++; appendLog("❌ 上传失败(${tCost}ms): ${result.message}") }
                     withContext(Dispatchers.Main) { syncFragment.setProgress(idx + 1); settingsFragment.setSyncedCount(prefs.getSyncedCount()) }
-                    delay(150) // v6.2.4: 缩短条间间隔，减少多活动同步累计等待
+                    delay(com.jichi.ob.api.UploadPipeline.gapMillis(target)) // v9.8.5: delay 分级——佳明/Keep 150ms，普通目标 0
                 }
                 appendLog("━━━━━━━━━━━━━━━━━━━━━━")
                 appendLog("📊 同步完成: 成功$success / 跳过$skipped / 失败$failed")
@@ -2128,6 +2188,9 @@ class MainActivity : AppCompatActivity() {
             }
             var totalScanned = 0  // 本次扫描了多少条活动
             try {
+                // v9.8.5: 同步前先自愈登录 + 并行上传桥初始化（一次性）
+                com.jichi.ob.api.UploadPipeline.init(this@MainActivity)
+                com.jichi.ob.api.AutoHeal.kickSync(this@MainActivity)
                 for (source in validSources) {
                     if (!taskActive) break
                     appendLog("📥 [${source.displayName}] 获取活动列表...")
@@ -2146,6 +2209,9 @@ class MainActivity : AppCompatActivity() {
                         list = list.filter { act -> targets.none { prefs.isSynced("${source.shortName}_${act.id}_to_${it.shortName}") } }
                         if (list.size < before) appendLog("⏭️ 增量模式: 跳过已同步 ${before - list.size} 条，本次同步 ${list.size} 条")
                     }
+                    // v9.8.5: 挂载本源记录上下文（前向预取并行下载+上传）
+                    com.jichi.ob.api.UploadPipeline.attach(this@MainActivity, targets, list)
+                    for (a in list) com.jichi.ob.api.UploadPipeline.registerSource(a, source)
                     for ((i, act) in list.withIndex()) {
                         if (!taskActive) break
                         val syncKey = "${source.shortName}_${act.id}_to_${targets.first().shortName}"
@@ -2154,7 +2220,7 @@ class MainActivity : AppCompatActivity() {
                             continue
                         }
                         appendLog("⬇️ [${i+1}/${list.size}] 下载: ${act.title.take(20)} id=${act.id} (${"%.1f".format(act.distance)}km)")
-                        val fileData = try { downloadActivity(source, targets.first(), act) } catch (e: Exception) {
+                        val fileData = try { com.jichi.ob.api.UploadPipeline.pipedDownload(this@MainActivity, source, targets.first(), act) as ByteArray? } catch (e: Exception) {
                             appendLog("❌ 下载失败: ${e.message}"); failed++; continue
                         }
                         if (fileData == null || fileData.size < 100) {
@@ -2174,7 +2240,7 @@ class MainActivity : AppCompatActivity() {
                             val t0 = System.currentTimeMillis()
                             appendLog("📤 上传到 ${target.displayName} (${fileData.size}字节)...")
                             val cred = prefs.getCredential(target)
-                            val result = if (cred != null) uploadEngine.upload(target, cred, fileData, act, emptyMap())
+                            val result = if (cred != null) com.jichi.ob.api.UploadPipeline.pipedUpload(uploadEngine, target, cred, fileData, act, emptyMap<String, String>()) as com.jichi.ob.api.UploadEngine.UploadResult
                             else com.jichi.ob.api.UploadEngine.UploadResult(success = false, skipped = false, message = "登录态无效")
                             val tCost = System.currentTimeMillis() - t0
                             val k = "${source.shortName}_${act.id}_to_${target.shortName}"
@@ -2187,7 +2253,7 @@ class MainActivity : AppCompatActivity() {
                             }
                             else { failed++; bump(source.shortName, fail = 1); appendLog("❌ 上传失败(${tCost}ms): ${result.message}") }
                         }
-                        delay(150)
+                        delay(com.jichi.ob.api.UploadPipeline.gapMillis(targets)) // v9.8.5: delay 分级——佳明/Keep 150ms，普通目标 0
                     }
                 }
             } catch (e: Exception) {

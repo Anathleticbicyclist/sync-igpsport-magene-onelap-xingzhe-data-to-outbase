@@ -251,7 +251,8 @@ class CodoonApi {
                 fetchActivities(token, safeUid, skip, limit)
             } catch (e: IllegalStateException) {
                 if (e.message?.contains("401") == true) {
-                    val rel = reLoginIfNeeded()
+                    // v9.8.5: 咕咚自动重登桥——内存凭据为空时回退保存的账号密码，成功写回 token/user_id（失败保留账号密码）
+                    val rel = com.jichi.ob.api.CodoonReloginBridge.relogin(this, null) as LoginResult?
                     if (rel != null) fetchActivities(rel.token, rel.userId, skip, limit) else throw e
                 } else throw e
             }

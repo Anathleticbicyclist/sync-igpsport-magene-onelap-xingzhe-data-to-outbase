@@ -146,6 +146,7 @@ class UploadEngine(private val context: android.content.Context? = null) {
             // v6.3.5/v6.3.13: Outbase上传——GPX用官方gpx2fit转FIT（与正式版一致，能正确处理时间和心率）
             // v8.2.1: Keep运动类型修复——官方gpx2fit.js 无法识别 Keep 运动类型（默认骑行），
             //         Keep 来源直接走自研转换器（自动从 GPX <name> 读 running/cycling/hiking 标记写对 sport）
+            com.jichi.ob.api.UploadPipeline.cv0()  // v9.8.5: 分段计时-转换起点
             val uploadData = if (com.jichi.ob.GpxToFitConverter.isFit(fitData)) {
                 fitData
             } else if (record.source == DataSource.KEEP) {
@@ -179,8 +180,11 @@ class UploadEngine(private val context: android.content.Context? = null) {
                     fitData
                 }
             }
+            com.jichi.ob.api.UploadPipeline.cv1()  // v9.8.5: 分段计时-转换结束
             val fileName = FileNameGenerator.generate(DataSource.OUTBASE, record, "fit")
+            com.jichi.ob.api.UploadPipeline.up0()  // v9.8.5: 分段计时-上传HTTP起点
             val (msg, skipped, _) = outbaseApi.upload(sessionId, null, uploadData, fileName)
+            com.jichi.ob.api.UploadPipeline.up1()  // v9.8.5: 分段计时-上传HTTP结束
             // v8.2.1: Outbase 服务端处理为异步（"待处理"），大批量秒传易触发服务端限流导致"处理失败"。
             // 每条成功后节流 400ms，摊平上传频率，降低风控概率。
             kotlinx.coroutines.delay(400)
