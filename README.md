@@ -9,6 +9,8 @@
 [![License](https://img.shields.io/badge/License-MIT%20%2B%20NO%20CLAUDE-yellow)](LICENSE)
 [![Version](https://img.shields.io/badge/Version-v9.8.5-brightgreen)]()
 
+<p align="center"><img src="docs/capability-map.png" width="720" alt="迈向Ob 正式版能力图谱：22 个来源汇入 Outbase、Keep 桥接、Release 下载二维码"/></p>
+
 一款 Android 运动数据迁移工具：**一次勾选多个数据源平台，统一批量上传到 Outbase**，解决骑行/跑步数据散落在多个平台、难以集中管理的痛点。
 
 让运动数据自由流动 🚴♂️
