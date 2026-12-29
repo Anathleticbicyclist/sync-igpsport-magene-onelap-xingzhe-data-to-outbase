@@ -2721,6 +2721,8 @@ class MainActivity : AppCompatActivity() {
             true
         }
         bottomNav.selectedItemId = R.id.nav_login
+        // v9.8.6: 兜底——若选中同一 id 不回调监听，首页工具栏在此收口隐藏
+        findViewById<com.google.android.material.appbar.MaterialToolbar>(R.id.toolbar)?.visibility = android.view.View.GONE
     }
 
     private fun showFragment(target: androidx.fragment.app.Fragment) {
@@ -2728,6 +2730,9 @@ class MainActivity : AppCompatActivity() {
         val tr = supportFragmentManager.beginTransaction()
         for (o in others) tr.hide(o)
         tr.show(target).commit()
+        // v9.8.6: 首页（登录页）顶部标题与页内英雄卡"迈向Ob"重复，首页隐藏工具栏；其余三页保留
+        findViewById<com.google.android.material.appbar.MaterialToolbar>(R.id.toolbar)?.visibility =
+            if (target === loginFragment) android.view.View.GONE else android.view.View.VISIBLE
         // 注：登录/注销状态刷新已由各Fragment的onResume自行处理（v7.6.7）
     }
 

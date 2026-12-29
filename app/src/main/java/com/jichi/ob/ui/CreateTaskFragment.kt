@@ -72,6 +72,16 @@ class CreateTaskFragment : Fragment() {
         render()
     }
 
+    // v9.8.6: 向导实例被 openCreateTask 复用（show/hide），重新显示时必须重绘——
+    // 否则登录 Outbase/来源平台后再进向导，登录状态不切换（onViewCreated 只跑一次）。
+    override fun onHiddenChanged(hidden: Boolean) {
+        super.onHiddenChanged(hidden)
+        if (!hidden && view != null) {
+            prefs = PrefsManager(requireContext())
+            render()
+        }
+    }
+
     private fun onNext() {
         when (step) {
             0 -> {
@@ -139,7 +149,7 @@ class CreateTaskFragment : Fragment() {
             val row = LinearLayout(requireContext()).apply { orientation = LinearLayout.HORIZONTAL }
             val chunk = platforms.subList(i, minOf(i + 4, platforms.size))
             for (ds in chunk) {
-                val card = platformChip(ds, selected.contains(ds), canSelect(ds), onToggle)
+                val card = platformChip(ds, selected.contains(ds), canSelect(ds), onToggle = onToggle)
                 row.addView(card, LinearLayout.LayoutParams(0, dpInt(52f), 1f).apply {
                     marginStart = dpInt(2f); marginEnd = dpInt(2f); topMargin = dpInt(2f); bottomMargin = dpInt(2f)
                 })
@@ -150,6 +160,7 @@ class CreateTaskFragment : Fragment() {
 
     private fun platformChip(
         ds: DataSource, isSelected: Boolean, selectable: Boolean,
+        loginStatus: String? = null,
         onToggle: (DataSource) -> Unit
     ): MaterialCardView {
         val card = MaterialCardView(requireContext()).apply {
@@ -174,7 +185,8 @@ class CreateTaskFragment : Fragment() {
             setOnClickListener { if (selectable) onToggle(ds) }
         }
         val tv = TextView(requireContext()).apply {
-            text = ds.displayName + if (!selectable) " ·未登录" else ""
+            // v9.8.6: 登录后缀与「是否可选」解耦（此前 selectable=false 被误当成未登录，Outbase 固定目标卡永远显示未登录）
+            text = ds.displayName + (loginStatus?.let { " ·$it" } ?: "")
             textSize = 11f
             gravity = android.view.Gravity.CENTER
             setTextColor(requireContext().getColor(if (selectable && isSelected) R.color.primary else R.color.text_secondary))
@@ -210,10 +222,11 @@ class CreateTaskFragment : Fragment() {
                 rerenderKeepScroll()
             }
         )
-        // 固定目标卡：Outbase
+        // 固定目标卡：Outbase（v9.8.6: 登录状态按真实凭据显示，不再固定显示未登录）
         containerStep.addView(sectionTitle("同步目标（固定）"))
         val obRow = LinearLayout(requireContext()).apply { orientation = LinearLayout.HORIZONTAL }
-        val obCard = platformChip(DataSource.OUTBASE, true, false) { }
+        val obLogin = if (prefs.isLoggedIn(DataSource.OUTBASE)) "已登录" else "未登录"
+        val obCard = platformChip(DataSource.OUTBASE, true, false, obLogin) { }
         obRow.addView(obCard, LinearLayout.LayoutParams(0, dpInt(52f), 1f).apply {
             marginStart = dpInt(2f); marginEnd = dpInt(2f); topMargin = dpInt(2f); bottomMargin = dpInt(2f)
         })

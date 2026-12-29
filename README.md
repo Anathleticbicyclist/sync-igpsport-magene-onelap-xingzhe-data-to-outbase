@@ -7,7 +7,7 @@
 [![Android](https://img.shields.io/badge/Platform-Android-green)](https://developer.android.com)
 [![Kotlin](https://img.shields.io/badge/Language-Kotlin-blue)](https://kotlinlang.org)
 [![License](https://img.shields.io/badge/License-MIT%20%2B%20NO%20CLAUDE-yellow)](LICENSE)
-[![Version](https://img.shields.io/badge/Version-v9.8.5-brightgreen)]()
+[![Version](https://img.shields.io/badge/Version-v9.8.6-brightgreen)]()
 
 <p align="center"><img src="docs/capability-map.png" width="720" alt="迈向Ob 正式版能力图谱：22 个来源汇入 Outbase、Keep 桥接、Release 下载二维码"/></p>
 
@@ -210,6 +210,10 @@ cd sync-igpsport-magene-onelap-xingzhe-data-to-outbase
 ---
 
 ## 📋 更新日志
+
+### v9.8.6（2026-12-29）
+- **修复新建同步任务 Outbase 登录状态不切换**：目标卡登录状态改为按真实凭据实时显示（此前固定误显示"未登录"）；向导页重新进入时强制重绘，登录后状态即时刷新，来源平台列表同步刷新
+- **首页顶部标题去重**：登录页隐藏顶部"迈向Ob"工具栏标题（与页内英雄卡重复），设置/同步/关于三页保留
 
 ### v9.8.5（2026-12-25）
 - **登录自愈**（对齐开发版 v9.8.5）：启动与同步前自动探活六平台（咕咚/Keep/Zepp/Komoot/MyWhoosh/Zwift），token 失效用保存账号密码无感自动重登并写回 token/user_id；失败保留账号密码、30 分钟冷却不连环重试；一键登录检测内自愈成功计「刷新」并从「失效」扣除；失效清理只清 token 系保留账号密码（仅六平台，其余平台仍全量清理；手动注销不变）
